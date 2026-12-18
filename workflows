@@ -1,1 +1,50 @@
 .github/workflows/build-unsigned-ipa.yml
+
+
+name: Build unsigned IPA for Sideloadly
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Build unsigned iOS archive
+        working-directory: KietNgoc-iOS-GitHub-Build/KietNgoc-iOS
+        run: |
+          set -euo pipefail
+          xcodebuild \
+            -project KietNgoc.xcodeproj \
+            -scheme KietNgoc \
+            -configuration Release \
+            -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/KietNgoc.xcarchive" \
+            -derivedDataPath "$RUNNER_TEMP/DerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            archive
+
+      - name: Package unsigned IPA
+        run: |
+          set -euo pipefail
+          APP="$RUNNER_TEMP/KietNgoc.xcarchive/Products/Applications/KietNgoc.app"
+          test -d "$APP"
+          mkdir -p "$RUNNER_TEMP/ipa/Payload"
+          cp -R "$APP" "$RUNNER_TEMP/ipa/Payload/"
+          cd "$RUNNER_TEMP/ipa"
+          /usr/bin/zip -qry "$GITHUB_WORKSPACE/KietNgoc-unsigned.ipa" Payload
+          test -s "$GITHUB_WORKSPACE/KietNgoc-unsigned.ipa"
+
+      - name: Upload IPA artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: KietNgoc-unsigned-IPA
+          path: KietNgoc-unsigned.ipa
+          if-no-files-found: error
+          retention-days: 7
